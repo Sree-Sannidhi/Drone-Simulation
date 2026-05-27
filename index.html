@@ -1,0 +1,1930 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ADDC 2026 — Vision-Augmented Egg Drop Simulator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Exo+2:wght@300;400;600;700;900&family=Rajdhani:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg-deep: #020b14;
+  --bg-panel: #040f1c;
+  --bg-card: #071525;
+  --bg-glass: rgba(4,20,40,0.85);
+  --accent: #00d4ff;
+  --accent2: #ff6b35;
+  --accent3: #39ff14;
+  --accent4: #f0e040;
+  --dim: #1a3a5c;
+  --dim2: #0d2035;
+  --text: #c8e8ff;
+  --text-dim: #5a8ab0;
+  --border: rgba(0,212,255,0.18);
+  --border2: rgba(0,212,255,0.35);
+  --success: #39ff14;
+  --warning: #f0e040;
+  --danger: #ff4444;
+  --phase-colors: #00d4ff,#7c3aed,#f59e0b,#10b981,#ff6b35,#ec4899;
+  --glow: 0 0 18px rgba(0,212,255,0.35);
+  --glow2: 0 0 30px rgba(0,212,255,0.18);
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: var(--bg-deep); }
+
+body {
+  font-family: 'Rajdhani', sans-serif;
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+/* ── HEADER ── */
+#header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+  height: 52px;
+  background: linear-gradient(90deg, #020b14 0%, #030e1d 60%, #020a13 100%);
+  border-bottom: 1px solid var(--border2);
+  flex-shrink: 0;
+  position: relative;
+  overflow: hidden;
+}
+#header::after {
+  content: '';
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  animation: scanline 3s linear infinite;
+}
+@keyframes scanline { 0%{opacity:.3} 50%{opacity:1} 100%{opacity:.3} }
+.logo {
+  display: flex; align-items: center; gap: 12px;
+}
+.logo-icon {
+  width: 32px; height: 32px;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: var(--glow);
+  animation: pulse-ring 2s ease-in-out infinite;
+}
+@keyframes pulse-ring { 0%,100%{box-shadow:0 0 8px rgba(0,212,255,.4)} 50%{box-shadow:0 0 22px rgba(0,212,255,.8)} }
+.logo-title { font-family: 'Exo 2', sans-serif; font-weight: 900; font-size: 17px; letter-spacing: 2px; color: var(--accent); }
+.logo-sub { font-size: 10px; color: var(--text-dim); letter-spacing: 3px; font-family: 'Share Tech Mono', monospace; }
+
+#phase-bar {
+  display: flex; gap: 4px; align-items: center;
+}
+.phase-step {
+  display: flex; align-items: center; gap: 4px;
+  padding: 3px 10px;
+  border-radius: 3px;
+  font-size: 10px;
+  letter-spacing: 1px;
+  font-family: 'Share Tech Mono', monospace;
+  border: 1px solid var(--dim);
+  color: var(--text-dim);
+  transition: all .3s;
+  cursor: default;
+  white-space: nowrap;
+}
+.phase-step.active {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: rgba(0,212,255,0.08);
+  box-shadow: 0 0 10px rgba(0,212,255,0.25);
+}
+.phase-step.done {
+  border-color: var(--success);
+  color: var(--success);
+  background: rgba(57,255,20,0.06);
+}
+.phase-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.phase-step.active .phase-dot { animation: blink .8s infinite; }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:.2} }
+
+#header-right {
+  display: flex; align-items: center; gap: 10px;
+}
+.hdr-btn {
+  padding: 5px 14px;
+  border-radius: 3px;
+  border: 1px solid var(--border2);
+  background: var(--dim2);
+  color: var(--text);
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 11px;
+  cursor: pointer;
+  transition: all .2s;
+  letter-spacing: 1px;
+}
+.hdr-btn:hover { border-color: var(--accent); color: var(--accent); box-shadow: var(--glow); }
+.hdr-btn.active { background: rgba(0,212,255,0.12); border-color: var(--accent); color: var(--accent); }
+.hdr-btn.danger { border-color: var(--danger); color: var(--danger); }
+.hdr-btn.danger:hover { background: rgba(255,68,68,0.12); }
+
+/* ── MAIN GRID ── */
+#main-grid {
+  display: grid;
+  grid-template-columns: 340px 1fr 280px;
+  grid-template-rows: 1fr 180px;
+  gap: 6px;
+  padding: 6px;
+  flex: 1;
+  overflow: hidden;
+  min-height: 0;
+}
+
+/* ── PANELS ── */
+.panel {
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.panel-header {
+  display: flex; align-items: center; gap: 8px;
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-card);
+  flex-shrink: 0;
+}
+.panel-title {
+  font-family: 'Exo 2', sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: var(--accent);
+  text-transform: uppercase;
+  flex: 1;
+}
+.panel-badge {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 9px;
+  padding: 2px 6px;
+  border-radius: 2px;
+  border: 1px solid var(--accent);
+  color: var(--accent);
+}
+.panel-badge.live { border-color: var(--success); color: var(--success); animation: blink 1s infinite; }
+.panel-content { flex: 1; overflow: hidden; padding: 0; display: flex; flex-direction: column; }
+
+/* ── LEFT PANEL (Input + Comms) ── */
+#left-panel { grid-column: 1; grid-row: 1 / 3; }
+
+/* INPUT FORM */
+#input-section {
+  padding: 14px;
+  border-bottom: 1px solid var(--border);
+}
+.input-group { margin-bottom: 10px; }
+.input-label {
+  display: block;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 10px;
+  color: var(--text-dim);
+  letter-spacing: 1px;
+  margin-bottom: 4px;
+}
+.coord-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.inp {
+  width: 100%;
+  background: var(--bg-deep);
+  border: 1px solid var(--dim);
+  border-radius: 3px;
+  padding: 6px 8px;
+  color: var(--text);
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 11px;
+  outline: none;
+  transition: all .2s;
+}
+.inp:focus { border-color: var(--accent); box-shadow: 0 0 8px rgba(0,212,255,.2); }
+.inp-sub { font-size: 9px; color: var(--text-dim); margin-top: 2px; font-family: 'Share Tech Mono'; }
+
+.start-btn {
+  width: 100%;
+  padding: 10px;
+  background: linear-gradient(135deg, rgba(0,212,255,0.12), rgba(0,150,200,0.08));
+  border: 1px solid var(--accent);
+  border-radius: 3px;
+  color: var(--accent);
+  font-family: 'Exo 2', sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  cursor: pointer;
+  transition: all .2s;
+  margin-top: 6px;
+  text-transform: uppercase;
+  box-shadow: var(--glow2);
+}
+.start-btn:hover { background: rgba(0,212,255,0.2); box-shadow: var(--glow); }
+.start-btn:disabled { opacity: .4; cursor: not-allowed; }
+
+/* TELEMETRY */
+#telem-section {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.telem-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.telem-cell {
+  background: var(--bg-deep);
+  border: 1px solid var(--dim2);
+  border-radius: 3px;
+  padding: 6px 8px;
+}
+.telem-key {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 9px;
+  color: var(--text-dim);
+  letter-spacing: 1px;
+  margin-bottom: 2px;
+}
+.telem-val {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 13px;
+  color: var(--accent3);
+  font-weight: 700;
+}
+.telem-val.warn { color: var(--warning); }
+.telem-val.danger { color: var(--danger); animation: blink .5s infinite; }
+
+/* COMMS LOG */
+#comms-log {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 12px;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 10px;
+  line-height: 1.7;
+}
+#comms-log::-webkit-scrollbar { width: 4px; }
+#comms-log::-webkit-scrollbar-thumb { background: var(--dim); border-radius: 2px; }
+.log-entry { padding: 2px 0; border-bottom: 1px solid rgba(0,212,255,0.04); }
+.log-ts { color: var(--text-dim); }
+.log-tx { color: var(--accent); }
+.log-rx { color: var(--accent3); }
+.log-warn { color: var(--warning); }
+.log-info { color: #7c9ebf; }
+.log-success { color: var(--success); }
+
+/* ── CENTER PANEL (Map + Camera) ── */
+#center-panel { grid-column: 2; grid-row: 1; position: relative; }
+#canvas-wrap { flex: 1; position: relative; overflow: hidden; background: #020b10; }
+#mission-canvas { width: 100%; height: 100%; display: block; }
+
+/* CAMERA OVERLAY */
+#cam-overlay {
+  position: absolute;
+  bottom: 10px; right: 10px;
+  width: 200px; height: 150px;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  background: #000;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity .5s;
+  box-shadow: var(--glow);
+}
+#cam-overlay.visible { opacity: 1; }
+#cam-canvas { width: 100%; height: 100%; display: block; }
+.cam-label {
+  position: absolute; top: 4px; left: 6px;
+  font-family: 'Share Tech Mono', monospace; font-size: 9px;
+  color: var(--success);
+}
+.cam-rec {
+  position: absolute; top: 4px; right: 6px;
+  font-family: 'Share Tech Mono', monospace; font-size: 9px;
+  color: var(--danger);
+  display: flex; align-items: center; gap: 3px;
+}
+.rec-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--danger); animation: blink .8s infinite; }
+
+/* EGG DROP ANIMATION */
+#egg-anim {
+  position: absolute;
+  display: none;
+  z-index: 20;
+  pointer-events: none;
+}
+.egg-body {
+  width: 18px; height: 24px;
+  background: radial-gradient(ellipse at 35% 35%, #fff 0%, #f5e6c8 40%, #e0c060 100%);
+  border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+  box-shadow: 2px 3px 10px rgba(0,0,0,.6), inset -2px -2px 6px rgba(200,150,0,.3);
+  animation: egg-fall 1.6s cubic-bezier(.25,.46,.45,.94) forwards;
+}
+@keyframes egg-fall {
+  0%   { transform: translateY(0) rotate(0deg) scale(1); opacity: 1; }
+  30%  { transform: translateY(35px) rotate(6deg) scale(1); opacity: 1; }
+  60%  { transform: translateY(85px) rotate(-4deg) scale(1); opacity: 1; }
+  82%  { transform: translateY(130px) rotate(2deg) scale(1); opacity: 1; }
+  88%  { transform: translateY(138px) rotate(0deg) scaleX(1.08) scaleY(0.92); opacity: 1; }
+  94%  { transform: translateY(132px) rotate(0deg) scale(1); opacity: 1; }
+  100% { transform: translateY(136px) rotate(0deg) scale(1); opacity: 1; }
+}
+/* Ripple impact ring on landing */
+#egg-impact {
+  position: absolute;
+  width: 30px; height: 10px;
+  border-radius: 50%;
+  border: 2px solid rgba(255,200,50,0.8);
+  display: none;
+  animation: impact-ring 0.8s ease-out forwards;
+  pointer-events: none;
+  z-index: 21;
+}
+@keyframes impact-ring {
+  0%   { transform: scale(0.5); opacity: 1; }
+  100% { transform: scale(2.5); opacity: 0; }
+}
+
+/* SUCCESS OVERLAY */
+#success-overlay {
+  position: absolute; inset: 0;
+  background: rgba(2,11,20,.85);
+  display: none;
+  align-items: center; justify-content: center;
+  flex-direction: column;
+  gap: 12px;
+  z-index: 30;
+}
+#success-overlay.show { display: flex; }
+.success-title {
+  font-family: 'Exo 2', sans-serif;
+  font-size: 28px;
+  font-weight: 900;
+  color: var(--success);
+  letter-spacing: 4px;
+  text-shadow: 0 0 30px var(--success);
+  animation: glow-pulse 1.5s ease-in-out infinite;
+}
+@keyframes glow-pulse {
+  0%,100%{ text-shadow: 0 0 20px var(--success); }
+  50%{ text-shadow: 0 0 50px var(--success), 0 0 80px rgba(57,255,20,.4); }
+}
+.success-metrics {
+  display: flex; gap: 20px;
+  font-family: 'Share Tech Mono', monospace;
+}
+.success-metric {
+  background: var(--bg-card);
+  border: 1px solid var(--success);
+  border-radius: 4px;
+  padding: 10px 16px;
+  text-align: center;
+}
+.sm-label { font-size: 9px; color: var(--text-dim); letter-spacing: 2px; margin-bottom: 4px; }
+.sm-val { font-size: 18px; color: var(--success); font-weight: 700; }
+
+/* ── RIGHT PANEL (Telemetry detail) ── */
+#right-panel { grid-column: 3; grid-row: 1 / 3; }
+
+.gauge-row {
+  display: flex;
+  align-items: center;
+  padding: 6px 12px;
+  border-bottom: 1px solid rgba(0,212,255,0.06);
+}
+.gauge-label {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 9px;
+  color: var(--text-dim);
+  width: 70px;
+  letter-spacing: .5px;
+}
+.gauge-bar-wrap {
+  flex: 1;
+  height: 6px;
+  background: var(--dim2);
+  border-radius: 3px;
+  overflow: hidden;
+  margin: 0 8px;
+}
+.gauge-bar {
+  height: 100%;
+  border-radius: 3px;
+  transition: width .5s ease;
+  background: linear-gradient(90deg, var(--accent), #00ffcc);
+}
+.gauge-bar.warn { background: linear-gradient(90deg, var(--warning), #ffaa00); }
+.gauge-bar.danger { background: linear-gradient(90deg, var(--danger), #ff8888); }
+.gauge-val {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 11px;
+  color: var(--text);
+  width: 50px;
+  text-align: right;
+}
+
+/* ATTITUDE DISPLAY */
+#attitude-display {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.att-title {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 9px;
+  color: var(--text-dim);
+  letter-spacing: 2px;
+  margin-bottom: 8px;
+}
+.att-canvas-wrap { display: flex; gap: 10px; justify-content: center; }
+#horizon-canvas { border: 1px solid var(--dim); border-radius: 50%; }
+
+/* PHASE INFO */
+#phase-info {
+  padding: 10px 12px;
+  flex: 1;
+  overflow-y: auto;
+}
+#phase-info::-webkit-scrollbar { width: 3px; }
+#phase-info::-webkit-scrollbar-thumb { background: var(--dim); }
+.phase-card {
+  background: var(--bg-deep);
+  border: 1px solid var(--dim);
+  border-radius: 3px;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+  transition: all .3s;
+}
+.phase-card.current {
+  border-color: var(--accent);
+  background: rgba(0,212,255,0.05);
+  box-shadow: 0 0 12px rgba(0,212,255,0.1);
+}
+.pc-header {
+  display: flex; align-items: center; gap: 6px;
+  margin-bottom: 4px;
+}
+.pc-num {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 10px;
+  color: var(--accent);
+  width: 22px;
+}
+.pc-name {
+  font-family: 'Exo 2', sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+.pc-status {
+  margin-left: auto;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 9px;
+}
+.pc-desc {
+  font-size: 10px;
+  color: var(--text-dim);
+  line-height: 1.5;
+  padding-left: 28px;
+}
+.progress-bar-sm {
+  margin-top: 5px;
+  margin-left: 28px;
+  height: 3px;
+  background: var(--dim2);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.pb-fill {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 2px;
+  transition: width .3s;
+}
+
+/* ── BOTTOM PANEL ── */
+#bottom-panel { grid-column: 2 / 4; grid-row: 2; }
+#task-feed {
+  flex: 1;
+  display: flex;
+  gap: 0;
+  overflow: hidden;
+  padding: 8px 12px;
+}
+.task-col { flex: 1; border-right: 1px solid var(--border); padding-right: 12px; margin-right: 12px; overflow-y: auto; }
+.task-col:last-child { border-right: none; padding-right: 0; margin-right: 0; }
+.task-col::-webkit-scrollbar { width: 3px; }
+.task-col::-webkit-scrollbar-thumb { background: var(--dim); }
+.tc-title {
+  font-family: 'Exo 2', sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--accent2);
+  letter-spacing: 2px;
+  margin-bottom: 5px;
+  text-transform: uppercase;
+}
+.task-item {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 9px;
+  padding: 2px 0;
+  border-bottom: 1px solid rgba(255,255,255,0.03);
+  display: flex;
+  gap: 5px;
+  align-items: flex-start;
+}
+.task-bullet {
+  color: var(--accent);
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+.task-text { color: #8aafcf; }
+.task-item.highlight .task-text { color: var(--accent3); }
+.task-item.warn .task-text { color: var(--warning); }
+
+/* STARS BG */
+#stars {
+  position: fixed; inset: 0;
+  pointer-events: none;
+  z-index: -1;
+}
+
+/* QR DETECTED PULSE */
+.qr-pulse {
+  position: absolute;
+  border: 2px solid var(--success);
+  border-radius: 3px;
+  animation: qr-anim 1s ease-out forwards;
+}
+@keyframes qr-anim {
+  0%{ opacity:1; transform:scale(1); box-shadow: 0 0 0 rgba(57,255,20,.8); }
+  100%{ opacity:0; transform:scale(1.4); box-shadow: 0 0 30px rgba(57,255,20,.0); }
+}
+
+/* Scan line animation */
+.scan-line {
+  position: absolute;
+  left: 0; right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--success), transparent);
+  animation: scan-move 1.5s linear infinite;
+  opacity: .7;
+}
+@keyframes scan-move {
+  0%{ top: 0; }
+  100%{ top: 100%; }
+}
+
+/* GRID overlay on map */
+.grid-overlay {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(0,212,255,.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,212,255,.04) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none;
+}
+
+/* Concentric circles on map */
+.range-ring {
+  position: absolute;
+  border-radius: 50%;
+  border: 1px solid rgba(0,212,255,.15);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+</style>
+</head>
+<body>
+
+<canvas id="stars" style="position:fixed;inset:0;z-index:-1;pointer-events:none;"></canvas>
+
+<!-- HEADER -->
+<div id="header">
+  <div class="logo">
+    <div class="logo-icon">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+        <path d="M8 1L10 6H15L11 9.5L12.5 15L8 12L3.5 15L5 9.5L1 6H6L8 1Z" stroke="#00d4ff" stroke-width="1.2" fill="none"/>
+      </svg>
+    </div>
+    <div>
+      <div class="logo-title">ADDC 2026</div>
+      <div class="logo-sub">VISION-AUGMENTED EGG DROP SIM v2.6</div>
+    </div>
+  </div>
+
+  <div id="phase-bar">
+    <div class="phase-step" data-phase="0"><span class="phase-dot"></span>P1:TRANSIT</div>
+    <div class="phase-step" data-phase="1"><span class="phase-dot"></span>P2:SPIRAL</div>
+    <div class="phase-step" data-phase="2"><span class="phase-dot"></span>P3:DESCENT</div>
+    <div class="phase-step" data-phase="3"><span class="phase-dot"></span>P4:LOCK</div>
+    <div class="phase-step" data-phase="4"><span class="phase-dot"></span>P5:DROP</div>
+    <div class="phase-step" data-phase="5"><span class="phase-dot"></span>P6:RTL</div>
+  </div>
+
+  <div id="header-right">
+    <button class="hdr-btn" id="btn-pause" onclick="togglePause()" disabled>⏸ PAUSE</button>
+    <button class="hdr-btn danger" id="btn-reset" onclick="resetMission()">↺ RESET</button>
+    <div style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--text-dim)" id="mission-clock">T+00:00</div>
+  </div>
+</div>
+
+<!-- MAIN GRID -->
+<div id="main-grid">
+
+  <!-- LEFT PANEL -->
+  <div class="panel" id="left-panel">
+    <div class="panel-header">
+      <div class="panel-title">GCS CONTROL</div>
+      <div class="panel-badge">GROUND</div>
+    </div>
+    <div class="panel-content">
+
+      <!-- Input Section -->
+      <div id="input-section">
+        <div class="input-group">
+          <div class="input-label">HOME COORDINATES</div>
+          <div class="coord-row">
+            <div>
+              <input class="inp" id="home-lat" placeholder="Latitude" value="28.6139">
+              <div class="inp-sub">LAT (decimal°)</div>
+            </div>
+            <div>
+              <input class="inp" id="home-lon" placeholder="Longitude" value="77.2090">
+              <div class="inp-sub">LON (decimal°)</div>
+            </div>
+          </div>
+        </div>
+        <div class="input-group">
+          <div class="input-label">TARGET QR — KNOWN POINT ON QR</div>
+          <div style="font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--accent2);letter-spacing:.5px;margin-bottom:5px;padding:3px 6px;border:1px solid rgba(255,107,53,0.3);border-radius:2px;background:rgba(255,107,53,0.05);">
+            ⚑ A point on the QR code. Center estimated via spiral scan.
+          </div>
+          <div class="coord-row">
+            <div>
+              <input class="inp" id="target-lat" placeholder="Latitude" value="28.6152">
+              <div class="inp-sub">LAT — QR point (decimal°)</div>
+            </div>
+            <div>
+              <input class="inp" id="target-lon" placeholder="Longitude" value="77.2105">
+              <div class="inp-sub">LON — QR point (decimal°)</div>
+            </div>
+          </div>
+        </div>
+        <button class="start-btn" id="start-btn" onclick="startMission()">▶ INITIATE MISSION</button>
+      </div>
+
+      <!-- Live Telemetry -->
+      <div id="telem-section">
+        <div style="font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--text-dim);letter-spacing:2px;margin-bottom:7px;">LIVE TELEMETRY</div>
+        <div class="telem-grid">
+          <div class="telem-cell">
+            <div class="telem-key">ALTITUDE</div>
+            <div class="telem-val" id="t-alt">—</div>
+          </div>
+          <div class="telem-cell">
+            <div class="telem-key">SPEED</div>
+            <div class="telem-val" id="t-spd">—</div>
+          </div>
+          <div class="telem-cell">
+            <div class="telem-key">LIDAR</div>
+            <div class="telem-val" id="t-lidar">—</div>
+          </div>
+          <div class="telem-cell">
+            <div class="telem-key">BATTERY</div>
+            <div class="telem-val" id="t-bat">—</div>
+          </div>
+          <div class="telem-cell">
+            <div class="telem-key">PITCH</div>
+            <div class="telem-val" id="t-pitch">—</div>
+          </div>
+          <div class="telem-cell">
+            <div class="telem-key">ROLL</div>
+            <div class="telem-val" id="t-roll">—</div>
+          </div>
+        </div>
+        <div style="margin-top:8px;font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--text-dim);letter-spacing:1px;">
+          GPS: <span id="t-gps" style="color:var(--accent)">—</span>
+        </div>
+        <div id="qr-decoded" style="margin-top:6px;display:none;">
+          <div style="font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--text-dim);letter-spacing:1px;">QR DECODED:</div>
+          <div id="qr-text" style="font-family:'Share Tech Mono',monospace;font-size:12px;color:var(--success);font-weight:700;letter-spacing:2px;margin-top:2px;">—</div>
+        </div>
+      </div>
+
+      <!-- Comms Log -->
+      <div class="panel-header" style="border-top:1px solid var(--border);">
+        <div class="panel-title">MAVLINK COMMS</div>
+        <div class="panel-badge live">LIVE</div>
+      </div>
+      <div id="comms-log"></div>
+    </div>
+  </div>
+
+  <!-- CENTER PANEL (Map) -->
+  <div class="panel" id="center-panel">
+    <div class="panel-header">
+      <div class="panel-title">MISSION MAP — 2D FLIGHT VIEW</div>
+      <div class="panel-badge" id="map-status">STANDBY</div>
+    </div>
+    <div id="canvas-wrap" style="flex:1;position:relative;">
+      <div class="grid-overlay"></div>
+      <canvas id="mission-canvas"></canvas>
+      <div id="cam-overlay">
+        <canvas id="cam-canvas"></canvas>
+        <div class="cam-label">DOWNWARD CAM</div>
+        <div class="cam-rec"><span class="rec-dot"></span>REC</div>
+        <div class="scan-line" id="scan-line"></div>
+      </div>
+      <div id="egg-anim"><div class="egg-body"></div></div>
+      <div id="egg-impact"></div>
+      <div id="success-overlay">
+        <div class="success-title">✓ PAYLOAD DELIVERED</div>
+        <div class="success-metrics">
+          <div class="success-metric">
+            <div class="sm-label">DROP ACCURACY</div>
+            <div class="sm-val" id="sm-acc">—</div>
+          </div>
+          <div class="success-metric">
+            <div class="sm-label">QR CONTENT</div>
+            <div class="sm-val" id="sm-qr">—</div>
+          </div>
+          <div class="success-metric">
+            <div class="sm-label">MISSION TIME</div>
+            <div class="sm-val" id="sm-time">—</div>
+          </div>
+        </div>
+        <div style="font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--text-dim);margin-top:8px;" id="sm-coords">—</div>
+        <button class="start-btn" style="width:200px;margin-top:10px;" onclick="resetMission()">↺ NEW MISSION</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div class="panel" id="right-panel">
+    <div class="panel-header">
+      <div class="panel-title">SYS MONITOR</div>
+      <div class="panel-badge">PX4</div>
+    </div>
+    <div class="panel-content">
+      <div style="padding:8px 12px 2px;font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--text-dim);letter-spacing:2px;">SUBSYSTEMS</div>
+      <div class="gauge-row">
+        <div class="gauge-label">CPU LOAD</div>
+        <div class="gauge-bar-wrap"><div class="gauge-bar" id="g-cpu" style="width:12%"></div></div>
+        <div class="gauge-val" id="gv-cpu">12%</div>
+      </div>
+      <div class="gauge-row">
+        <div class="gauge-label">BATTERY</div>
+        <div class="gauge-bar-wrap"><div class="gauge-bar" id="g-bat" style="width:98%"></div></div>
+        <div class="gauge-val" id="gv-bat">98%</div>
+      </div>
+      <div class="gauge-row">
+        <div class="gauge-label">SIGNAL</div>
+        <div class="gauge-bar-wrap"><div class="gauge-bar" id="g-sig" style="width:85%"></div></div>
+        <div class="gauge-val" id="gv-sig">85%</div>
+      </div>
+      <div class="gauge-row">
+        <div class="gauge-label">VISION</div>
+        <div class="gauge-bar-wrap"><div class="gauge-bar" id="g-vis" style="width:0%"></div></div>
+        <div class="gauge-val" id="gv-vis">OFF</div>
+      </div>
+      <div class="gauge-row">
+        <div class="gauge-label">SERVO</div>
+        <div class="gauge-bar-wrap"><div class="gauge-bar" id="g-servo" style="width:0%"></div></div>
+        <div class="gauge-val" id="gv-servo">IDLE</div>
+      </div>
+
+      <div id="attitude-display">
+        <div class="att-title">ATTITUDE — ARTIFICIAL HORIZON</div>
+        <div class="att-canvas-wrap">
+          <canvas id="horizon-canvas" width="90" height="90"></canvas>
+          <div style="display:flex;flex-direction:column;gap:4px;justify-content:center;">
+            <div style="font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--text-dim)">PITCH</div>
+            <div style="font-family:'Share Tech Mono',monospace;font-size:14px;color:var(--accent3)" id="att-pitch">0.0°</div>
+            <div style="font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--text-dim)">ROLL</div>
+            <div style="font-family:'Share Tech Mono',monospace;font-size:14px;color:var(--accent3)" id="att-roll">0.0°</div>
+            <div style="font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--text-dim)">YAW</div>
+            <div style="font-family:'Share Tech Mono',monospace;font-size:14px;color:var(--accent)" id="att-yaw">—°</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="phase-info">
+        <div style="font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--text-dim);letter-spacing:2px;margin-bottom:8px;">MISSION PHASES</div>
+        <div id="phase-cards"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM PANEL -->
+  <div class="panel" id="bottom-panel">
+    <div class="panel-header">
+      <div class="panel-title">SYSTEM TASK LOG — COMPONENT INTERACTION</div>
+      <div class="panel-badge live" id="sys-badge">IDLE</div>
+    </div>
+    <div id="task-feed">
+      <div class="task-col" id="tc-drone">
+        <div class="tc-title">DRONE TASKS</div>
+      </div>
+      <div class="task-col" id="tc-px4">
+        <div class="tc-title">PX4 / MAVSDK</div>
+      </div>
+      <div class="task-col" id="tc-vision">
+        <div class="tc-title">VISION / OPENCV</div>
+      </div>
+      <div class="task-col" id="tc-comps">
+        <div class="tc-title">COMPONENTS</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ══════════════════════════════════════════════════════
+//  STARS BACKGROUND
+// ══════════════════════════════════════════════════════
+(function() {
+  const c = document.getElementById('stars');
+  c.width = window.innerWidth; c.height = window.innerHeight;
+  const ctx = c.getContext('2d');
+  for (let i=0;i<200;i++) {
+    const x=Math.random()*c.width, y=Math.random()*c.height, r=Math.random()*1.2;
+    ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2);
+    ctx.fillStyle=`rgba(150,200,255,${Math.random()*.3+.05})`; ctx.fill();
+  }
+})();
+
+// ══════════════════════════════════════════════════════
+//  PHASE DEFINITIONS
+// ══════════════════════════════════════════════════════
+const PHASES = [
+  { name:"Waypoint Transit", short:"TRANSIT", color:"#00d4ff",
+    desc:"Vertical takeoff → 15m cruise altitude → straight-line flight to target GPS coordinates.",
+    components:["Flight Controller (PX4)","GPS + Compass","Barometer","Telemetry Radio"],
+    duration: 8000 },
+  { name:"Spiral Search", short:"SPIRAL", color:"#7c3aed",
+    desc:"Archimedean spiral search pattern. Smooth continuous curve to avoid camera blur.",
+    components:["Companion Computer","Downward Camera","OpenCV","Flight Controller"],
+    duration: 7000 },
+  { name:"Funnel Descent", short:"DESCENT", color:"#f59e0b",
+    desc:"QR detected. Camera-guided descent. LiDAR-compensated visual servoing 12m→2.5m.",
+    components:["Downward Camera","LiDAR Rangefinder","Companion Computer","PX4 MAVLink"],
+    duration: 6000 },
+  { name:"Zero-Velocity Lock", short:"LOCK", color:"#10b981",
+    desc:"Hover at 2.5m. Decode QR data. Enforce ZV-ZTL: center <3cm, speed=0, tilt<1°.",
+    components:["IMU (Gyro+Accel)","OpenCV QR Decoder","PX4 Position Hold","Companion CPU"],
+    duration: 5000 },
+  { name:"Ballistic Release", short:"DROP", color:"#ff6b35",
+    desc:"Servo trigger. Egg in freefall. Telemetry data beamed to base station.",
+    components:["Servo Motor","Drop Mechanism","Telemetry Radio","Base Station"],
+    duration: 4000 },
+  { name:"Return-to-Launch", short:"RTL", color:"#ec4899",
+    desc:"Autonomous RTL. Flight controller navigates home using stored GPS origin.",
+    components:["Flight Controller","GPS Module","Hardware Failsafes","PX4 RTL Mode"],
+    duration: 6000 }
+];
+
+// ══════════════════════════════════════════════════════
+//  STATE
+// ══════════════════════════════════════════════════════
+let state = {
+  running: false,
+  paused: false,
+  phase: -1,
+  phaseProgress: 0,
+  missionStart: null,
+  droneX: 0, droneY: 0,
+  homeX: 0, homeY: 0,
+  targetX: 0, targetY: 0,
+  altitude: 0,
+  speed: 0,
+  battery: 98,
+  pitch: 0, roll: 0, yaw: 0,
+  lidar: 0,
+  qrDetected: false,
+  qrText: '',
+  eggDropped: false,
+  spiralAngle: 0,
+  spiralR: 0,
+  path: [],
+  timerInterval: null,
+  phaseTimer: null,
+  logCount: 0,
+};
+
+// ══════════════════════════════════════════════════════
+//  CANVAS SETUP
+// ══════════════════════════════════════════════════════
+const canvas = document.getElementById('mission-canvas');
+const ctx = canvas.getContext('2d');
+const camCanvas = document.getElementById('cam-canvas');
+const camCtx = camCanvas.getContext('2d');
+const horizCanvas = document.getElementById('horizon-canvas');
+const horizCtx = horizCanvas.getContext('2d');
+
+function resizeCanvas() {
+  const wrap = document.getElementById('canvas-wrap');
+  canvas.width = wrap.clientWidth;
+  canvas.height = wrap.clientHeight;
+}
+resizeCanvas();
+window.addEventListener('resize', resizeCanvas);
+
+// ══════════════════════════════════════════════════════
+//  INIT PHASE CARDS
+// ══════════════════════════════════════════════════════
+function initPhaseCards() {
+  const container = document.getElementById('phase-cards');
+  container.innerHTML = PHASES.map((p,i) => `
+    <div class="phase-card" id="pc-${i}">
+      <div class="pc-header">
+        <div class="pc-num">P${i+1}</div>
+        <div class="pc-name" style="color:${p.color}">${p.name}</div>
+        <div class="pc-status" id="pcs-${i}" style="color:var(--text-dim)">PENDING</div>
+      </div>
+      <div class="pc-desc">${p.desc}</div>
+      <div class="progress-bar-sm"><div class="pb-fill" id="pbf-${i}" style="width:0%;background:${p.color}"></div></div>
+    </div>
+  `).join('');
+}
+initPhaseCards();
+
+// ══════════════════════════════════════════════════════
+//  LOGGING
+// ══════════════════════════════════════════════════════
+function log(type, msg) {
+  const el = document.getElementById('comms-log');
+  const ts = state.missionStart ? '+' + formatTime(Date.now()-state.missionStart) : '--:--';
+  const classes = { tx:'log-tx', rx:'log-rx', warn:'log-warn', info:'log-info', success:'log-success' };
+  const prefixes = { tx:'→ TX', rx:'← RX', warn:'⚠ WN', info:'ℹ  SYS', success:'✓ OK' };
+  const div = document.createElement('div');
+  div.className = 'log-entry';
+  div.innerHTML = `<span class="log-ts">[${ts}]</span> <span class="${classes[type]||'log-info'}">${prefixes[type]||''} ${msg}</span>`;
+  el.appendChild(div);
+  el.scrollTop = el.scrollHeight;
+  state.logCount++;
+}
+
+function addTask(col, text, cls='') {
+  const el = document.getElementById(`tc-${col}`);
+  const div = document.createElement('div');
+  div.className = `task-item ${cls}`;
+  div.innerHTML = `<span class="task-bullet">›</span><span class="task-text">${text}</span>`;
+  el.appendChild(div);
+  el.scrollTop = el.scrollHeight;
+}
+
+function formatTime(ms) {
+  const s = Math.floor(ms/1000);
+  return String(Math.floor(s/60)).padStart(2,'0') + ':' + String(s%60).padStart(2,'0');
+}
+
+// ══════════════════════════════════════════════════════
+//  MISSION CLOCK
+// ══════════════════════════════════════════════════════
+function startClock() {
+  state.missionStart = Date.now();
+  state.timerInterval = setInterval(() => {
+    if (!state.paused) {
+      document.getElementById('mission-clock').textContent =
+        'T+' + formatTime(Date.now() - state.missionStart);
+    }
+  }, 500);
+}
+
+// ══════════════════════════════════════════════════════
+//  DRAW
+// ══════════════════════════════════════════════════════
+let animId;
+function drawLoop() {
+  draw();
+  drawHorizon();
+  drawCamera();
+  animId = requestAnimationFrame(drawLoop);
+}
+
+function draw() {
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0,0,W,H);
+
+  // Background
+  ctx.fillStyle = '#020b14';
+  ctx.fillRect(0,0,W,H);
+
+  // Range rings around target
+  if (state.phase >= 0) {
+    for (let r of [30,60,100,150]) {
+      ctx.beginPath();
+      ctx.arc(state.targetX, state.targetY, r, 0, Math.PI*2);
+      ctx.strokeStyle = 'rgba(0,212,255,0.07)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+    // Target marker
+    drawTarget(state.targetX, state.targetY);
+  }
+
+  // Home marker
+  if (state.phase >= 0) {
+    drawHome(state.homeX, state.homeY);
+  }
+
+  // Flight path
+  if (state.path.length > 1) {
+    ctx.beginPath();
+    ctx.moveTo(state.path[0].x, state.path[0].y);
+    for (let i=1;i<state.path.length;i++) {
+      ctx.lineTo(state.path[i].x, state.path[i].y);
+    }
+    ctx.strokeStyle = 'rgba(0,212,255,0.35)';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([4,3]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // Drone
+  if (state.phase >= 0 && state.phase < 6) {
+    drawDrone(state.droneX, state.droneY);
+  } else if (state.phase === 6) {
+    // RTL done
+  }
+
+  // Home after RTL
+  if (state.phase === 6) {
+    drawDrone(state.homeX, state.homeY);
+  }
+
+  // QR box at target
+  if (state.qrDetected && state.phase >= 3) {
+    ctx.save();
+    ctx.strokeStyle = state.phase===3 ? '#39ff14' : 'rgba(57,255,20,0.5)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(state.targetX-20, state.targetY-20, 40, 40);
+    // Corner ticks
+    const s=8, tx=state.targetX-20, ty=state.targetY-20;
+    ctx.lineWidth=2.5; ctx.strokeStyle='#39ff14';
+    [[tx,ty],[tx+40,ty],[tx,ty+40],[tx+40,ty+40]].forEach(([cx,cy],i)=>{
+      const dx=i%2===0?1:-1, dy=i<2?1:-1;
+      ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(cx+dx*s,cy); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(cx,cy+dy*s); ctx.stroke();
+    });
+    ctx.restore();
+  }
+
+  // Accuracy circle on drop
+  if (state.phase >= 5) {
+    ctx.beginPath();
+    ctx.arc(state.targetX, state.targetY, 4, 0, Math.PI*2);
+    ctx.fillStyle = '#ff6b35';
+    ctx.fill();
+  }
+}
+
+function drawDrone(x,y) {
+  ctx.save();
+  ctx.translate(x, y);
+
+  const angle = state.yaw * Math.PI/180;
+  ctx.rotate(angle);
+
+  // Arms
+  const armLen = 18;
+  const armAngles = [Math.PI/4, -Math.PI/4, Math.PI*3/4, -Math.PI*3/4];
+  armAngles.forEach(a => {
+    ctx.beginPath();
+    ctx.moveTo(0,0);
+    ctx.lineTo(Math.cos(a)*armLen, Math.sin(a)*armLen);
+    ctx.strokeStyle = '#1a4060';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    // Motor
+    ctx.beginPath();
+    ctx.arc(Math.cos(a)*armLen, Math.sin(a)*armLen, 5, 0, Math.PI*2);
+    ctx.fillStyle = '#0d2035';
+    ctx.fill();
+    ctx.strokeStyle = '#00d4ff';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    // Prop
+    ctx.beginPath();
+    ctx.arc(Math.cos(a)*armLen, Math.sin(a)*armLen, 10, 0, Math.PI*2);
+    ctx.strokeStyle = 'rgba(0,212,255,0.2)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  });
+
+  // Body
+  const bodySize = 8;
+  ctx.fillStyle = '#1a3050';
+  ctx.fillRect(-bodySize/2, -bodySize/2, bodySize, bodySize);
+  ctx.strokeStyle = '#00d4ff';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(-bodySize/2, -bodySize/2, bodySize, bodySize);
+
+  // Center dot
+  ctx.beginPath(); ctx.arc(0,0,3,0,Math.PI*2);
+  ctx.fillStyle = '#00d4ff'; ctx.fill();
+
+  // Egg payload (if not dropped)
+  if (!state.eggDropped && state.phase >= 0 && state.phase < 5) {
+    ctx.beginPath();
+    ctx.ellipse(0, 10, 4, 6, 0, 0, Math.PI*2);
+    ctx.fillStyle = 'radial-gradient(#fff,#f5e6c8)';
+    ctx.fillStyle = '#e8d090';
+    ctx.fill();
+    ctx.strokeStyle = '#c0a030';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+
+  // Glow
+  ctx.beginPath(); ctx.arc(0,0,16,0,Math.PI*2);
+  const grad = ctx.createRadialGradient(0,0,0,0,0,16);
+  grad.addColorStop(0,'rgba(0,212,255,0.12)');
+  grad.addColorStop(1,'rgba(0,212,255,0)');
+  ctx.fillStyle = grad; ctx.fill();
+
+  ctx.restore();
+}
+
+function drawTarget(cx, cy) {
+  // cx,cy is the QR CENTER. The corner is stored in state.qrCornerX/Y.
+  const qx = cx - 25, qy = cy - 25, qs = 50; // corner and full size
+  ctx.save();
+
+  // QR background
+  ctx.fillStyle = 'rgba(5,40,20,0.75)';
+  ctx.fillRect(qx, qy, qs, qs);
+  ctx.strokeStyle = 'rgba(57,255,20,0.45)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(qx, qy, qs, qs);
+
+  // Three finder squares (top-left, top-right, bottom-left)
+  ctx.fillStyle = 'rgba(57,255,20,0.65)';
+  [[qx+3,qy+3],[qx+qs-15,qy+3],[qx+3,qy+qs-15]].forEach(([fx,fy])=>{
+    ctx.strokeStyle = 'rgba(57,255,20,0.6)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(fx, fy, 12, 12);
+    ctx.fillRect(fx+3, fy+3, 6, 6);
+  });
+
+  // Data dots
+  ctx.fillStyle = 'rgba(57,255,20,0.45)';
+  [[0,0],[2,0],[4,0],[1,2],[3,2],[0,4],[2,4],[4,4],[1,4],[3,0]].forEach(([dx,dy])=>
+    ctx.fillRect(qx+18+dx*3, qy+18+dy*3, 2, 2));
+
+  // ── CENTER CROSSHAIR ──
+  ctx.strokeStyle = 'rgba(57,255,20,0.5)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(cx-8,cy); ctx.lineTo(cx+8,cy); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx,cy-8); ctx.lineTo(cx,cy+8); ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx,cy,3,0,Math.PI*2);
+  ctx.fillStyle='rgba(57,255,20,0.8)'; ctx.fill();
+
+  ctx.restore();
+}
+
+function drawHome(x,y) {
+  ctx.save();
+  ctx.translate(x,y);
+  // H marker
+  ctx.fillStyle = 'rgba(0,212,255,0.1)';
+  ctx.beginPath(); ctx.arc(0,0,14,0,Math.PI*2); ctx.fill();
+  ctx.strokeStyle = 'rgba(0,212,255,0.5)'; ctx.lineWidth=1.5;
+  ctx.beginPath(); ctx.arc(0,0,14,0,Math.PI*2); ctx.stroke();
+  ctx.fillStyle='rgba(0,212,255,0.8)';
+  ctx.font='bold 12px Exo 2,sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText('H',0,0);
+  ctx.restore();
+}
+
+// ══════════════════════════════════════════════════════
+//  CAMERA FEED
+// ══════════════════════════════════════════════════════
+let camFrameCount = 0;
+function drawCamera() {
+  if (!document.getElementById('cam-overlay').classList.contains('visible')) return;
+  const W = camCanvas.width = 200, H = camCanvas.height = 150;
+  camCtx.fillStyle = '#000'; camCtx.fillRect(0,0,W,H);
+
+  camFrameCount++;
+  const t = camFrameCount * 0.05;
+
+  // Green tinted grass simulation
+  for(let row=0;row<5;row++) {
+    for(let col=0;col<7;col++) {
+      const shade = 15 + Math.sin(t*0.3+row+col)*3 + Math.random()*4;
+      camCtx.fillStyle=`rgb(${shade*0.3},${shade},${shade*0.2})`;
+      camCtx.fillRect(col*(W/7),row*(H/5),W/7+1,H/5+1);
+    }
+  }
+
+  if (state.phase >= 2) {
+    // QR code appearing
+    const vis = Math.min(1,(state.phase-2)*0.5 + state.phaseProgress*0.5);
+    const qrSize = 50 + (1-vis)*20;
+    const qrX = W/2 - qrSize/2, qrY = H/2 - qrSize/2;
+
+    camCtx.globalAlpha = vis;
+    camCtx.fillStyle = '#fff';
+    camCtx.fillRect(qrX, qrY, qrSize, qrSize);
+    camCtx.fillStyle = '#000';
+    // QR pattern
+    [[0,0,1],[0,2,1],[2,0,1],[0,0.8,0.3],[1,0.8,0.3],[0.5,1.5,0.3],[1.5,0.5,0.3]].forEach(([rx,ry,rs])=>{
+      camCtx.fillRect(qrX+rx*qrSize/3, qrY+ry*qrSize/3, rs*qrSize/3, rs*qrSize/3);
+    });
+
+    if (state.qrDetected) {
+      // Detection box
+      camCtx.strokeStyle = '#39ff14';
+      camCtx.lineWidth = 2;
+      camCtx.globalAlpha = 0.8 + Math.sin(t*3)*0.2;
+      camCtx.strokeRect(qrX-3, qrY-3, qrSize+6, qrSize+6);
+
+      // Crosshair
+      camCtx.strokeStyle = 'rgba(57,255,20,0.5)';
+      camCtx.lineWidth = 1;
+      camCtx.beginPath(); camCtx.moveTo(W/2,0); camCtx.lineTo(W/2,H); camCtx.stroke();
+      camCtx.beginPath(); camCtx.moveTo(0,H/2); camCtx.lineTo(W,H/2); camCtx.stroke();
+
+      // Text overlay
+      camCtx.globalAlpha=1;
+      camCtx.fillStyle='#39ff14';
+      camCtx.font='bold 8px Share Tech Mono,monospace';
+      camCtx.fillText(`QR: ${state.qrText}`, qrX, qrY-5);
+      camCtx.fillStyle='rgba(57,255,20,0.7)';
+      camCtx.font='7px Share Tech Mono,monospace';
+      camCtx.fillText('LOCKED', qrX+qrSize-30, qrY-5);
+    }
+    camCtx.globalAlpha=1;
+  }
+
+  // Scanlines
+  camCtx.fillStyle='rgba(0,0,0,0.1)';
+  for(let y=0;y<H;y+=3) camCtx.fillRect(0,y,W,1);
+
+  // Corner brackets
+  camCtx.strokeStyle='rgba(0,212,255,0.4)'; camCtx.lineWidth=1.5;
+  [[0,0,1,1],[W,0,-1,1],[0,H,1,-1],[W,H,-1,-1]].forEach(([cx,cy,dx,dy])=>{
+    camCtx.beginPath(); camCtx.moveTo(cx,cy); camCtx.lineTo(cx+dx*10,cy); camCtx.stroke();
+    camCtx.beginPath(); camCtx.moveTo(cx,cy); camCtx.lineTo(cx,cy+dy*10); camCtx.stroke();
+  });
+
+  // Altitude HUD
+  camCtx.fillStyle='rgba(0,212,255,0.7)';
+  camCtx.font='7px Share Tech Mono,monospace';
+  camCtx.fillText(`ALT: ${state.altitude.toFixed(1)}m`, 4, H-4);
+  camCtx.fillText(`LIDAR: ${state.lidar.toFixed(2)}m`, W/2-15, H-4);
+}
+
+// ══════════════════════════════════════════════════════
+//  ARTIFICIAL HORIZON
+// ══════════════════════════════════════════════════════
+function drawHorizon() {
+  const W=90,H=90,cx=W/2,cy=H/2,r=42;
+  horizCtx.clearRect(0,0,W,H);
+
+  horizCtx.save();
+  horizCtx.beginPath(); horizCtx.arc(cx,cy,r,0,Math.PI*2); horizCtx.clip();
+
+  // Sky
+  const pitch = state.pitch * Math.PI/180;
+  const roll = state.roll * Math.PI/180;
+  const horizonY = cy + pitch*r*0.5;
+
+  horizCtx.save();
+  horizCtx.translate(cx,cy); horizCtx.rotate(roll);
+  horizCtx.fillStyle='#0a2a4a';
+  horizCtx.fillRect(-r,-r,r*2,horizonY-cy+r);
+  horizCtx.fillStyle='#1a3020';
+  horizCtx.fillRect(-r,horizonY-cy,r*2,r*2);
+  horizCtx.restore();
+
+  // Horizon line
+  horizCtx.save();
+  horizCtx.translate(cx,horizonY); horizCtx.rotate(roll);
+  horizCtx.strokeStyle='rgba(255,200,0,0.8)'; horizCtx.lineWidth=1.5;
+  horizCtx.beginPath(); horizCtx.moveTo(-r,0); horizCtx.lineTo(r,0); horizCtx.stroke();
+  horizCtx.restore();
+
+  horizCtx.restore();
+
+  // Circle border
+  horizCtx.beginPath(); horizCtx.arc(cx,cy,r,0,Math.PI*2);
+  horizCtx.strokeStyle='rgba(0,212,255,0.5)'; horizCtx.lineWidth=1.5; horizCtx.stroke();
+
+  // Center crosshair
+  horizCtx.strokeStyle='rgba(0,212,255,0.8)'; horizCtx.lineWidth=1;
+  horizCtx.beginPath(); horizCtx.moveTo(cx-8,cy); horizCtx.lineTo(cx+8,cy); horizCtx.stroke();
+  horizCtx.beginPath(); horizCtx.moveTo(cx,cy-8); horizCtx.lineTo(cx,cy+8); horizCtx.stroke();
+}
+
+// ══════════════════════════════════════════════════════
+//  MISSION START
+// ══════════════════════════════════════════════════════
+function startMission() {
+  const homeLat = parseFloat(document.getElementById('home-lat').value)||28.6139;
+  const homeLon = parseFloat(document.getElementById('home-lon').value)||77.2090;
+  const tarLat = parseFloat(document.getElementById('target-lat').value)||28.6152;
+  const tarLon = parseFloat(document.getElementById('target-lon').value)||77.2105;
+
+  const W = canvas.width, H = canvas.height;
+  const marginX = W*0.2, marginY = H*0.2;
+
+  // Home position on canvas
+  state.homeX = marginX + Math.random()*20;
+  state.homeY = H - marginY - Math.random()*20;
+
+  // The input coords are the TOP-LEFT CORNER of the QR code.
+  // We place the corner marker on canvas and offset to find the true centre.
+  // QR code is rendered as 50×50px on map → center = corner + 25px in both axes.
+  const QR_HALF = 25; // half of the 50px drawn QR tile
+  const cornerX = W - marginX - Math.random()*20;
+  const cornerY = marginY + Math.random()*20;
+  state.qrCornerX = cornerX;
+  state.qrCornerY = cornerY;
+  state.targetX = cornerX + QR_HALF;  // true QR center
+  state.targetY = cornerY + QR_HALF;
+
+  state.droneX = state.homeX; state.droneY = state.homeY;
+  state.path = [{x:state.homeX,y:state.homeY}];
+
+  document.getElementById('start-btn').disabled = true;
+  document.getElementById('btn-pause').disabled = false;
+  document.getElementById('map-status').textContent = 'ACTIVE';
+  document.getElementById('sys-badge').textContent = 'ACTIVE';
+  state.running = true;
+  state.phase = -1;
+  state.battery = 98;
+  state.eggDropped = false;
+  state.qrDetected = false;
+  state.qrText = 'TARGET_' + String(Math.floor(Math.random()*900+100));
+  state.altitude = 0;
+  state.yaw = Math.atan2(state.targetY-state.homeY, state.targetX-state.homeX)*180/Math.PI + 90;
+
+  // GPS display
+  document.getElementById('t-gps').textContent = `${homeLat.toFixed(4)},${homeLon.toFixed(4)}`;
+
+  startClock();
+  drawLoop();
+
+  log('info','[SYSTEM] Mission initialized. PX4 armed.');
+  log('tx','[MAVSDK] connect(udp://:14540) → OK');
+  log('rx','[PX4] HEARTBEAT received. Mode=OFFBOARD');
+  log('tx','[MAVSDK] action.arm() → ARMED');
+  log('info',`[GCS] Home: ${homeLat},${homeLon}`);
+  log('info',`[GCS] QR Corner: ${tarLat},${tarLon}`);
+  log('info',`[GCS] QR Center: ${(tarLat+0.00006).toFixed(6)},${(tarLon+0.00006).toFixed(6)}`);
+
+  addTask('drone','Mission armed and ready','highlight');
+  addTask('px4','PX4 OFFBOARD mode enabled');
+  addTask('px4','action.arm() confirmed');
+  addTask('comps','GPS lock acquired (fix=3D)');
+  addTask('comps','Barometer calibrated at ground');
+  addTask('vision',`QR corner coord received: ${tarLat.toFixed(5)},${tarLon.toFixed(5)}`);
+  addTask('vision','QR center computed: corner + 0.5×side_length');
+
+  setTimeout(() => runPhase(0), 800);
+}
+
+// ══════════════════════════════════════════════════════
+//  PHASE RUNNER
+// ══════════════════════════════════════════════════════
+function runPhase(p) {
+  if (!state.running) return;
+  state.phase = p;
+  state.phaseProgress = 0;
+
+  // Update phase bar
+  document.querySelectorAll('.phase-step').forEach((el,i)=>{
+    el.classList.remove('active','done');
+    if(i<p) el.classList.add('done');
+    if(i===p) el.classList.add('active');
+  });
+
+  // Update phase cards
+  document.querySelectorAll('.phase-card').forEach((el,i)=>{
+    el.classList.remove('current');
+    if(i===p) el.classList.add('current');
+    document.getElementById(`pcs-${i}`).textContent = i<p?'DONE':i===p?'ACTIVE':'PENDING';
+    document.getElementById(`pcs-${i}`).style.color = i<p?'var(--success)':i===p?'var(--accent)':'var(--text-dim)';
+  });
+
+  const ph = PHASES[p];
+  log('info',`[MISSION] ══ Phase ${p+1}: ${ph.name} ══`);
+
+  const handlers = [phase1,phase2,phase3,phase4,phase5,phase6];
+  handlers[p]();
+}
+
+// ══════════════════════════════════════════════════════
+//  PHASE 1: TAKEOFF + TRANSIT  (climb first, then fly)
+// ══════════════════════════════════════════════════════
+function phase1() {
+  log('tx','[MAVLink] SET_MODE OFFBOARD');
+  log('tx','[MAVLink] DO_SET_HOME (lat,lon,alt)');
+  log('rx','[PX4] COMMAND_ACK: ACCEPTED');
+  log('tx','[MAVSDK] action.takeoff() — climbing to 15m before transit');
+  addTask('drone','Phase 1: Vertical climb to 15m (safe altitude)','highlight');
+  addTask('px4','SET_POSITION_TARGET_LOCAL_NED: z=-15m');
+  addTask('px4','Horizontal hold during climb phase');
+  addTask('comps','Barometer: holding target AGL');
+  addTask('vision','Camera powered OFF during transit');
+
+  const CLIMB_DUR = 3500;   // ms to climb to 15m
+  const TRANSIT_DUR = 6000; // ms to traverse horizontally
+  const TOTAL_DUR = CLIMB_DUR + TRANSIT_DUR;
+
+  const startX = state.homeX, startY = state.homeY;
+  const endX = state.targetX, endY = state.targetY;
+  let start = null;
+  let transitLogged = false;
+
+  function animate(ts) {
+    if (!state.running || state.paused) { requestAnimationFrame(animate); return; }
+    if (!start) start = ts;
+    const elapsed = ts - start;
+    const totalProg = Math.min(elapsed / TOTAL_DUR, 1);
+    state.phaseProgress = totalProg;
+    document.getElementById('pbf-0').style.width = (totalProg * 100) + '%';
+
+    if (elapsed < CLIMB_DUR) {
+      // ── SUB-PHASE A: VERTICAL CLIMB ──
+      const cp = elapsed / CLIMB_DUR;           // 0→1 during climb
+      state.altitude = cp * 15;                 // 0m → 15m
+      state.lidar    = state.altitude + Math.random() * 0.1;
+      state.speed    = cp < 0.8 ? cp * 3 : 3 * (1 - (cp - 0.8) / 0.2 * 0.3); // ramp up then steady
+      state.pitch    = Math.sin(cp * Math.PI) * 3;
+      state.roll     = Math.sin(cp * 8) * 0.8;
+      // drone stays at home XY
+      state.droneX = startX;
+      state.droneY = startY;
+      if (Math.random() < 0.04)
+        log('rx', `[PX4] Altitude: ${state.altitude.toFixed(1)}m — climbing...`);
+
+    } else {
+      // ── SUB-PHASE B: HORIZONTAL TRANSIT at 15m ──
+      if (!transitLogged) {
+        transitLogged = true;
+        log('success','[PX4] Safe altitude 15m reached. Initiating horizontal transit.');
+        log('tx','[MAVSDK] set_velocity_ned → bearing to target');
+        addTask('drone','Cruising at 15m → target waypoint','highlight');
+        addTask('px4','send_velocity_ned(vx, vy, vz=0)');
+        addTask('comps','GPS + Compass: heading to target');
+      }
+      const tp = Math.min((elapsed - CLIMB_DUR) / TRANSIT_DUR, 1); // 0→1 during transit
+      state.altitude = 15;
+      state.lidar    = 15 + Math.random() * 0.1;
+      state.speed    = tp < 0.1 ? tp * 60 : tp > 0.9 ? 6 * (1 - tp) * 10 : 6;
+      state.pitch    = tp < 0.9 ? 5 + Math.sin(tp * 8) * 2 : 5 * (1 - tp);
+      state.roll     = Math.sin(tp * 12) * 1.5;
+      state.yaw      = Math.atan2(endY - startY, endX - startX) * 180 / Math.PI + 90;
+      state.droneX   = startX + (endX - startX) * tp;
+      state.droneY   = startY + (endY - startY) * tp;
+      state.path.push({ x: state.droneX, y: state.droneY });
+
+      if (Math.random() < 0.04)
+        log('tx', `[MAVLink] LOCAL_POSITION: x=${((state.droneX - state.homeX) * 0.3).toFixed(1)}m y=${((state.droneY - state.homeY) * 0.3).toFixed(1)}m`);
+    }
+
+    state.battery -= 0.003;
+    updateTelemetry();
+
+    if (totalProg >= 1) {
+      log('rx', '[PX4] Waypoint REACHED. Entering hover for spiral search.');
+      runPhase(1);
+      return;
+    }
+    requestAnimationFrame(animate);
+  }
+  requestAnimationFrame(animate);
+}
+
+// ══════════════════════════════════════════════════════
+//  PHASE 2: SPIRAL SEARCH
+// ══════════════════════════════════════════════════════
+function phase2() {
+  log('info','[Vision] Camera active. OpenCV starting QR scan loop');
+  log('tx','[MAVSDK] send_velocity_ned(vx=0,vy=0,vz=0) — HOVER');
+  document.getElementById('cam-overlay').classList.add('visible');
+  document.getElementById('g-vis').style.width='70%';
+  document.getElementById('gv-vis').textContent='SCAN';
+
+  addTask('drone','Archimedean spiral search pattern started');
+  addTask('vision','OpenCV VideoCapture(0) opened');
+  addTask('vision','QR scan loop: cv2.QRCodeDetector()');
+  addTask('comps','Downward camera: active');
+  addTask('px4','send_velocity_ned() loop started');
+
+  state.spiralAngle=0; state.spiralR=0;
+  const cx=state.targetX, cy=state.targetY;
+  const maxR=80, dur=PHASES[1].duration;
+  let start=null;
+
+  function animate(ts) {
+    if(!state.running||state.paused){requestAnimationFrame(animate);return;}
+    if(!start)start=ts;
+    const el=ts-start, prog=Math.min(el/dur,1);
+    state.phaseProgress=prog;
+    document.getElementById('pbf-1').style.width=(prog*100)+'%';
+
+    state.altitude=15; state.speed=1.5;
+    state.spiralAngle+=0.08; state.spiralR=prog*maxR;
+    state.battery-=0.002;
+    state.pitch=Math.sin(state.spiralAngle)*4;
+    state.roll=Math.cos(state.spiralAngle)*4;
+
+    state.droneX = cx + Math.cos(state.spiralAngle)*state.spiralR;
+    state.droneY = cy + Math.sin(state.spiralAngle)*state.spiralR;
+    state.yaw = state.spiralAngle*180/Math.PI + 90;
+    state.path.push({x:state.droneX,y:state.droneY});
+
+    if(prog>0.4 && !state.qrDetected) {
+      if(Math.random()<0.02) {
+        log('rx','[Vision] Partial QR signature detected. Confidence: 42%');
+        addTask('vision','Partial match — refining...','warn');
+      }
+    }
+
+    updateTelemetry();
+    if(prog>=1) { log('rx','[Vision] QR code DETECTED! Halting spiral.'); runPhase(2); return; }
+    requestAnimationFrame(animate);
+  }
+  requestAnimationFrame(animate);
+}
+
+// ══════════════════════════════════════════════════════
+//  PHASE 3: FUNNEL DESCENT
+// ══════════════════════════════════════════════════════
+function phase3() {
+  log('rx','[Vision] QR bounding box acquired. Beginning funnel descent.');
+  log('tx','[MAVSDK] send_velocity_ned — visual servoing active');
+  document.getElementById('g-vis').style.width='100%';
+  document.getElementById('gv-vis').textContent='LOCK';
+
+  addTask('drone','Funnel descent: 15m → 2.5m');
+  addTask('vision','cv2.detectAndDecode() running at 30fps');
+  addTask('vision','LiDAR-compensated position error calc');
+  addTask('comps','LiDAR rangefinder: active');
+  addTask('px4','POSITION_TARGET: visual error feedback loop');
+
+  const cx=state.targetX, cy=state.targetY;
+  const dur=PHASES[2].duration;
+  let start=null;
+  const offX=(Math.random()-0.5)*40, offY=(Math.random()-0.5)*40;
+
+  function animate(ts) {
+    if(!state.running||state.paused){requestAnimationFrame(animate);return;}
+    if(!start)start=ts;
+    const el=ts-start, prog=Math.min(el/dur,1);
+    state.phaseProgress=prog;
+    document.getElementById('pbf-2').style.width=(prog*100)+'%';
+
+    state.altitude = 15 - prog*12.5;
+    state.lidar = state.altitude + Math.random()*0.05;
+    state.speed = 0.8 * (1-prog*0.5);
+    state.battery -= 0.002;
+    state.pitch = Math.sin(prog*Math.PI*2)*3*(1-prog);
+    state.roll = Math.cos(prog*Math.PI*1.5)*3*(1-prog);
+
+    // Spiral to center
+    state.droneX = (cx+offX*(1-prog));
+    state.droneY = (cy+offY*(1-prog));
+    state.droneX += Math.sin(prog*12)*(1-prog)*10;
+    state.droneY += Math.cos(prog*12)*(1-prog)*10;
+    state.path.push({x:state.droneX,y:state.droneY});
+
+    const errX = ((cx-state.droneX)*0.5).toFixed(1);
+    const errY = ((cy-state.droneY)*0.5).toFixed(1);
+    if(Math.random()<0.04) {
+      log('rx',`[Vision] QR pose: X=${errX}cm Y=${errY}cm Alt=${state.altitude.toFixed(1)}m`);
+    }
+    updateTelemetry();
+
+    if(prog>=1) {
+      state.qrDetected=true;
+      state.droneX=cx; state.droneY=cy;
+      log('rx',`[Vision] QR DECODED: "${state.qrText}" — 3-frame confirm OK`);
+      document.getElementById('qr-decoded').style.display='block';
+      document.getElementById('qr-text').textContent=state.qrText;
+      document.getElementById('sm-qr').textContent=state.qrText;
+      runPhase(3); return;
+    }
+    requestAnimationFrame(animate);
+  }
+  requestAnimationFrame(animate);
+}
+
+// ══════════════════════════════════════════════════════
+//  PHASE 4: ZERO-VELOCITY LOCK
+// ══════════════════════════════════════════════════════
+function phase4() {
+  log('rx',`[Vision] QR Content: "${state.qrText}" — Logging to telemetry`);
+  log('tx','[MAVSDK] send_velocity_ned(0,0,0) — FULL STOP');
+  log('info','[IMU] Entering ZV-ZTL check loop');
+
+  addTask('drone','ZV-ZTL verification gate active','highlight');
+  addTask('drone','Waiting: center<3cm, speed=0, tilt<1°');
+  addTask('vision','Verification gate: 3-frame QR match required');
+  addTask('comps','IMU: monitoring pitch/roll < 1.0°');
+  addTask('px4','PX4 HOLD mode: velocity=0');
+
+  const dur=PHASES[3].duration;
+  let start=null, lockAchieved=false;
+
+  function animate(ts) {
+    if(!state.running||state.paused){requestAnimationFrame(animate);return;}
+    if(!start)start=ts;
+    const el=ts-start, prog=Math.min(el/dur,1);
+    state.phaseProgress=prog;
+    document.getElementById('pbf-3').style.width=(prog*100)+'%';
+
+    state.altitude=2.5; state.lidar=2.5+Math.random()*0.02;
+    state.speed=Math.max(0,0.3*(1-prog*2));
+    state.battery-=0.001;
+    state.pitch=Math.sin(prog*30)*2*(1-prog);
+    state.roll=Math.cos(prog*25)*2*(1-prog);
+
+    if(prog>0.7&&!lockAchieved) {
+      lockAchieved=true;
+      state.pitch=0.2; state.roll=0.1;
+      log('rx','[IMU] Pitch: 0.2° Roll: 0.1° — WITHIN TOLERANCE');
+      log('success','[SYSTEM] ✓ ZERO-TILT LOCK ACHIEVED');
+      addTask('drone','Zero-velocity lock confirmed!','highlight');
+      addTask('comps','Servo: ARMED and ready');
+      document.getElementById('g-servo').style.width='80%';
+      document.getElementById('gv-servo').textContent='READY';
+    }
+
+    updateTelemetry();
+    if(prog>=1) { runPhase(4); return; }
+    requestAnimationFrame(animate);
+  }
+  requestAnimationFrame(animate);
+}
+
+// ══════════════════════════════════════════════════════
+//  PHASE 5: EGG DROP
+// ══════════════════════════════════════════════════════
+function phase5() {
+  log('tx','[Companion] trigger_servo(channel=1, angle=90) — RELEASE');
+  log('rx','[Servo] ACK: payload released');
+  addTask('drone','PAYLOAD RELEASE — Servo triggered','highlight');
+  addTask('comps','Servo motor: arm rotated 90°');
+  addTask('px4','Telemetry data packet queued for GCS');
+  addTask('vision','Final position error logged');
+
+  const accuracy = (Math.random()*6+1).toFixed(1);
+  document.getElementById('sm-acc').textContent = accuracy+'cm';
+
+  // ── EGG ANIMATION: falls FROM drone position DOWN onto QR centre ──
+  state.eggDropped = true;
+  const eggEl  = document.getElementById('egg-anim');
+  const impEl  = document.getElementById('egg-impact');
+  const EGG_W  = 18, EGG_H = 24;
+
+  // Drone is at targetX, targetY on canvas at phase5 start
+  // The egg should start at drone and land on QR center (same point).
+  // We place the egg element so it starts at drone and the CSS animation
+  // carries it downward by 136px (the final translateY in the keyframe).
+  // We offset the start upward by 136px so it visually lands exactly on the QR.
+  const DROP_PX = 136; // must match final translateY in @keyframes egg-fall
+  eggEl.style.left  = (state.targetX - EGG_W/2) + 'px';
+  eggEl.style.top   = (state.targetY - DROP_PX - EGG_H) + 'px';
+  eggEl.style.display = 'block';
+  // Reset animation
+  eggEl.querySelector('.egg-body').style.animation = 'none';
+  void eggEl.querySelector('.egg-body').offsetWidth; // reflow
+  eggEl.querySelector('.egg-body').style.animation = '';
+
+  document.getElementById('g-servo').style.width = '100%';
+  document.getElementById('gv-servo').textContent = 'FIRED';
+
+  log('success', `[Mission] Egg dropped. Estimated accuracy: ${accuracy}cm`);
+  log('tx', `[MAVLink] STATUSTEXT: "QR=${state.qrText} ACC=${accuracy}cm"`);
+
+  // Show impact ring after egg lands (~1.6s)
+  setTimeout(() => {
+    impEl.style.left  = (state.targetX - 15) + 'px';
+    impEl.style.top   = (state.targetY - 5) + 'px';
+    impEl.style.display = 'block';
+    // Reset animation
+    impEl.style.animation = 'none';
+    void impEl.offsetWidth;
+    impEl.style.animation = 'impact-ring 0.8s ease-out forwards';
+    log('success', '[Physics] Egg landed intact on QR centre. No shell damage.');
+    addTask('drone','Egg intact — soft landing confirmed','highlight');
+  }, 1650);
+
+  const dur = PHASES[4].duration;
+  let start = null;
+  function animate(ts) {
+    if (!state.running || state.paused) { requestAnimationFrame(animate); return; }
+    if (!start) start = ts;
+    const el = ts - start, prog = Math.min(el / dur, 1);
+    state.phaseProgress = prog;
+    document.getElementById('pbf-4').style.width = (prog * 100) + '%';
+    state.battery -= 0.001;
+    updateTelemetry();
+    if (prog >= 1) {
+      impEl.style.display = 'none';
+      // keep egg visible on QR — freeze it at landed position
+      eggEl.style.top = (state.targetY - EGG_H + 4) + 'px';
+      eggEl.querySelector('.egg-body').style.animation = 'none';
+      eggEl.querySelector('.egg-body').style.transform = `translateY(${DROP_PX}px)`;
+      runPhase(5);
+      return;
+    }
+    requestAnimationFrame(animate);
+  }
+  requestAnimationFrame(animate);
+}
+
+// ══════════════════════════════════════════════════════
+//  PHASE 6: RTL
+// ══════════════════════════════════════════════════════
+function phase6() {
+  log('tx','[MAVSDK] action.return_to_launch()');
+  log('rx','[PX4] RTL mode ACTIVATED');
+  document.getElementById('cam-overlay').classList.remove('visible');
+  addTask('drone','Return-to-Launch activated');
+  addTask('px4','RTL: climbing to safe altitude');
+  addTask('comps','GPS navigating to home: stored coords');
+  addTask('px4','Hardware failsafes: ARMED');
+
+  const startX=state.targetX, startY=state.targetY;
+  const dur=PHASES[5].duration;
+  let start=null;
+
+  function animate(ts) {
+    if(!state.running||state.paused){requestAnimationFrame(animate);return;}
+    if(!start)start=ts;
+    const el=ts-start, prog=Math.min(el/dur,1);
+    state.phaseProgress=prog;
+    document.getElementById('pbf-5').style.width=(prog*100)+'%';
+
+    state.altitude = prog<0.1?2.5+prog/0.1*12.5 : prog>0.9?15*(1-prog)/0.1:15;
+    state.lidar=state.altitude;
+    state.speed=prog<0.1||prog>0.9?3:5;
+    state.battery-=0.002;
+    state.pitch=prog<0.8?4:4*(1-prog)/0.2;
+    state.roll=Math.sin(prog*10)*1;
+
+    state.droneX=startX+(state.homeX-startX)*prog;
+    state.droneY=startY+(state.homeY-startY)*prog;
+    state.yaw=Math.atan2(state.homeY-startY,state.homeX-startX)*180/Math.PI+90;
+    state.path.push({x:state.droneX,y:state.droneY});
+
+    updateTelemetry();
+    if(prog>=1) { missionComplete(); return; }
+    requestAnimationFrame(animate);
+  }
+  requestAnimationFrame(animate);
+}
+
+// ══════════════════════════════════════════════════════
+//  MISSION COMPLETE
+// ══════════════════════════════════════════════════════
+function missionComplete() {
+  log('success','[MISSION] ✓ COMPLETE — Drone landed at home position');
+  log('rx','[PX4] action.disarm() — DISARMED');
+  addTask('drone','Mission COMPLETE — landed safely','highlight');
+  addTask('px4','action.disarm() confirmed');
+  addTask('comps','All systems nominal');
+
+  const elapsed = formatTime(Date.now()-state.missionStart);
+  document.getElementById('sm-time').textContent = elapsed;
+  document.getElementById('sm-coords').textContent =
+    `DECODED GPS: ${document.getElementById('target-lat').value}, ${document.getElementById('target-lon').value}`;
+
+  document.querySelectorAll('.phase-step').forEach(el=>el.classList.add('done'));
+  document.querySelectorAll('.phase-card').forEach((el,i)=>{
+    document.getElementById(`pcs-${i}`).textContent='DONE';
+    document.getElementById(`pcs-${i}`).style.color='var(--success)';
+  });
+
+  state.phase=6;
+  state.running=false;
+  document.getElementById('btn-pause').disabled=true;
+  document.getElementById('map-status').textContent='COMPLETE';
+
+  setTimeout(()=>document.getElementById('success-overlay').classList.add('show'),800);
+}
+
+// ══════════════════════════════════════════════════════
+//  TELEMETRY UPDATE
+// ══════════════════════════════════════════════════════
+function updateTelemetry() {
+  // Panels
+  const pct = p => Math.max(0,Math.min(100,p));
+  document.getElementById('t-alt').textContent = state.altitude.toFixed(1)+'m';
+  document.getElementById('t-spd').textContent = state.speed.toFixed(1)+'m/s';
+  document.getElementById('t-lidar').textContent = state.lidar.toFixed(2)+'m';
+  document.getElementById('t-bat').textContent = state.battery.toFixed(1)+'%';
+  document.getElementById('t-pitch').textContent = state.pitch.toFixed(1)+'°';
+  document.getElementById('t-roll').textContent = state.roll.toFixed(1)+'°';
+  document.getElementById('t-gps').textContent =
+    `${(parseFloat(document.getElementById('home-lat').value)+state.droneX*0.000001).toFixed(6)},${(parseFloat(document.getElementById('home-lon').value)+state.droneY*0.000001).toFixed(6)}`;
+
+  // Color battery
+  const batEl = document.getElementById('t-bat');
+  batEl.className = 'telem-val' + (state.battery<20?' danger':state.battery<40?' warn':'');
+
+  // Gauges
+  const batPct = pct(state.battery);
+  document.getElementById('g-bat').style.width=batPct+'%';
+  document.getElementById('gv-bat').textContent=batPct.toFixed(0)+'%';
+  document.getElementById('g-bat').className='gauge-bar'+(batPct<20?' danger':batPct<40?' warn':'');
+
+  const cpu = 20+state.phase*8+Math.random()*10;
+  document.getElementById('g-cpu').style.width=pct(cpu)+'%';
+  document.getElementById('gv-cpu').textContent=cpu.toFixed(0)+'%';
+
+  const sig = 85+Math.sin(Date.now()/1000)*5;
+  document.getElementById('g-sig').style.width=pct(sig)+'%';
+  document.getElementById('gv-sig').textContent=sig.toFixed(0)+'%';
+
+  // Attitude
+  document.getElementById('att-pitch').textContent=state.pitch.toFixed(1)+'°';
+  document.getElementById('att-roll').textContent=state.roll.toFixed(1)+'°';
+  document.getElementById('att-yaw').textContent=state.yaw.toFixed(0)+'°';
+}
+
+// ══════════════════════════════════════════════════════
+//  CONTROLS
+// ══════════════════════════════════════════════════════
+function togglePause() {
+  state.paused = !state.paused;
+  document.getElementById('btn-pause').textContent = state.paused ? '▶ RESUME' : '⏸ PAUSE';
+  document.getElementById('btn-pause').classList.toggle('active', state.paused);
+}
+
+function resetMission() {
+  cancelAnimationFrame(animId);
+  clearInterval(state.timerInterval);
+  state = Object.assign(state, {
+    running:false, paused:false, phase:-1, phaseProgress:0, missionStart:null,
+    droneX:0, droneY:0, altitude:0, speed:0, battery:98, pitch:0, roll:0, yaw:0,
+    lidar:0, qrDetected:false, eggDropped:false, path:[], logCount:0,
+    spiralAngle:0, spiralR:0, qrCornerX:0, qrCornerY:0
+  });
+  document.getElementById('start-btn').disabled=false;
+  document.getElementById('btn-pause').disabled=true;
+  document.getElementById('btn-pause').textContent='⏸ PAUSE';
+  document.getElementById('btn-pause').classList.remove('active');
+  document.getElementById('mission-clock').textContent='T+00:00';
+  document.getElementById('map-status').textContent='STANDBY';
+  document.getElementById('sys-badge').textContent='IDLE';
+  document.getElementById('success-overlay').classList.remove('show');
+  document.getElementById('cam-overlay').classList.remove('visible');
+  document.getElementById('qr-decoded').style.display='none';
+  document.getElementById('egg-anim').style.display='none';
+  document.getElementById('egg-anim').querySelector('.egg-body').style.transform='';
+  document.getElementById('egg-anim').querySelector('.egg-body').style.animation='';
+  document.getElementById('egg-impact').style.display='none';
+  document.getElementById('comms-log').innerHTML='';
+  document.querySelectorAll('.phase-step').forEach(el=>el.classList.remove('active','done'));
+  ['drone','px4','vision','comps'].forEach(col=>{
+    const el=document.getElementById(`tc-${col}`);
+    const title=el.querySelector('.tc-title');
+    el.innerHTML=''; el.appendChild(title);
+  });
+  initPhaseCards();
+  // Reset gauges
+  document.getElementById('g-vis').style.width='0%'; document.getElementById('gv-vis').textContent='OFF';
+  document.getElementById('g-servo').style.width='0%'; document.getElementById('gv-servo').textContent='IDLE';
+  // Clear canvas
+  resizeCanvas();
+  const W=canvas.width,H=canvas.height;
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle='#020b14'; ctx.fillRect(0,0,W,H);
+  drawHorizon();
+  log('info','[SYSTEM] Mission reset. Awaiting coordinates.');
+}
+
+// Fix syntax error in gvvis
+document.getElementById('gv-vis').textContent = 'OFF';
+document.getElementById('gv-servo').textContent = 'IDLE';
+
+// ══════════════════════════════════════════════════════
+//  INITIAL DRAW
+// ══════════════════════════════════════════════════════
+resizeCanvas();
+ctx.fillStyle='#020b14';
+ctx.fillRect(0,0,canvas.width,canvas.height);
+drawHorizon();
+log('info','[SYSTEM] ADDC 2026 Egg Drop Simulator ready.');
+log('info','[SYSTEM] Enter coordinates and press INITIATE MISSION.');
+</script>
+</body>
+</html>
